@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from kimetsu_fm.build_memory import load_lessons
-from kimetsu_fm.driver import MAX_MEMORY_BYTES, render
+from kimetsu_fm.driver import MAX_MEMORY_BYTES, render, transcript_messages
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -62,6 +62,8 @@ def test_bridge_round_trip(tmp_path):
 
     logs = tmp_path / "logs"
     logs.mkdir()
+    (tmp_path / "bridge" / "t").mkdir(parents=True)
+    (tmp_path / "bridge" / "t" / "DONE").write_text("previous trial")
     agent = ExternalAgent(logs_dir=logs, bridge_dir=str(tmp_path / "bridge"), session="t")
     context = SimpleNamespace(metadata=None)
     thread = threading.Thread(target=lambda: asyncio.run(agent.run("do the thing", FakeEnv(), context)))
@@ -82,3 +84,48 @@ def test_bridge_round_trip(tmp_path):
     assert context.metadata["external_commands"] == 3
     assert context.metadata["external_note"] == "finished"
     assert len((logs / "bridge.jsonl").read_text().splitlines()) == 3
+
+
+def test_transcript_messages_reads_every_corpus_format(tmp_path):
+    atif = tmp_path / "a.json"
+    atif.write_text(json.dumps({"agent": {}, "steps": [
+        {"source": "system", "message": "sys"},
+        {"source": "user", "message": "fix it"},
+        {"source": "agent", "message": "ok", "tool_calls": [{"function_name": "bash", "arguments": {"cmd": "ls"}}],
+         "observation": {"results": [{"content": "file.txt"}]}}]}))
+    assert transcript_messages(atif) == [("user", "fix it"), ("assistant", "ok"),
+                                         ("assistant", '[tool bash] {"cmd": "ls"}'), ("tool", "file.txt")]
+    opencode = tmp_path / "o.json"
+    opencode.write_text(json.dumps({"info": {}, "messages": [
+        {"info": {"role": "user"}, "parts": [{"type": "text", "text": "hi"}]},
+        {"info": {"role": "assistant"}, "parts": [{"type": "tool", "tool": "read", "state": {"input": "x", "output": "y"}}]}]}))
+    assert transcript_messages(opencode) == [("user", "hi"), ("assistant", "[tool read] x"), ("tool", "y")]
+    events = tmp_path / "e.jsonl"
+    events.write_text("\n".join(json.dumps(e) for e in [
+        {"type": "user_message", "text": "do it"},
+        {"type": "response_item", "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "done"}]}},
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": "cc"}]}},
+        {"type": "queue-operation", "operation": "x"}]) + "\nnot json\n")
+    assert transcript_messages(events) == [("user", "do it"), ("assistant", "done"), ("assistant", "cc")]
+
+
+def test_build_memory_accepts_relative_binary(tmp_path, monkeypatch):
+    from kimetsu_fm import build_memory
+
+    seen = {}
+
+    def fake(binary, args, cwd, env, stdin=None, timeout=600):
+        seen["binary"] = binary
+        raise RuntimeError("stop")
+
+    (tmp_path / "bin").mkdir()
+    exe = tmp_path / "bin" / "kimetsu"
+    exe.write_text("#!/bin/sh\n")
+    exe.chmod(0o755)
+    lessons = tmp_path / "l.jsonl"
+    lessons.write_text(json.dumps({"text": "x"}) + "\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(build_memory, "kimetsu", fake)
+    with pytest.raises(RuntimeError):
+        build_memory.build("bin/kimetsu", lessons, tmp_path / "out", 1)
+    assert seen["binary"] == str(exe)

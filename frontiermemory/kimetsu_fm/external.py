@@ -93,8 +93,11 @@ class ExternalAgent(BaseAgent):
     @override
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
         bridge = self.bridge()
-        (bridge / "cmd").mkdir(parents=True, exist_ok=True)
-        (bridge / "out").mkdir(parents=True, exist_ok=True)
+        (bridge / "DONE").unlink(missing_ok=True)  # a previous trial's session must not end this one
+        for sub in ("cmd", "out"):
+            (bridge / sub).mkdir(parents=True, exist_ok=True)
+            for stale in (bridge / sub).iterdir():
+                stale.unlink(missing_ok=True)
         (bridge / "instruction.md").write_text(instruction)
         servers = [{"name": s.name, "url": getattr(s, "url", None), "transport": getattr(s, "transport", None)}
                    for s in self.mcp_servers]
