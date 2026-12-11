@@ -84,7 +84,7 @@ def transcript_messages(path: Path) -> list[tuple[str, str]]:
                         turns.append(("assistant", f"[tool {part.get('tool', '')}] {_text(state.get('input'))}"))
                         turns.append(("tool", _text(state.get("output"))))
         return [(r, t) for r, t in turns if t.strip()]
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").split("\n"):
         try:
             event = json.loads(line)
         except json.JSONDecodeError:

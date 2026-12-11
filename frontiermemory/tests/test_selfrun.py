@@ -102,11 +102,11 @@ def test_transcript_messages_reads_every_corpus_format(tmp_path):
     assert transcript_messages(opencode) == [("user", "hi"), ("assistant", "[tool read] x"), ("tool", "y")]
     events = tmp_path / "e.jsonl"
     events.write_text("\n".join(json.dumps(e) for e in [
-        {"type": "user_message", "text": "do it"},
+        {"type": "user_message", "text": "do\u2028it"},
         {"type": "response_item", "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "done"}]}},
         {"type": "assistant", "message": {"content": [{"type": "text", "text": "cc"}]}},
         {"type": "queue-operation", "operation": "x"}]) + "\nnot json\n")
-    assert transcript_messages(events) == [("user", "do it"), ("assistant", "done"), ("assistant", "cc")]
+    assert transcript_messages(events) == [("user", "do\u2028it"), ("assistant", "done"), ("assistant", "cc")]
 
 
 def test_build_memory_accepts_relative_binary(tmp_path, monkeypatch):
