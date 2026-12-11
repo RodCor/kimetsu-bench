@@ -41,6 +41,8 @@ def load_lessons(path: Path) -> list[dict]:
 
 def build(binary: str, lessons: Path, out: Path, corpus_files: int, brain: Path | None = None) -> dict:
     entries = load_lessons(lessons)
+    binary = shutil.which(binary) or binary
+    binary = str(Path(binary).resolve()) if os.sep in binary else binary
     workdir = Path(tempfile.mkdtemp(prefix="kimetsu-fm-")) if brain is None else brain
     try:
         workdir.mkdir(parents=True, exist_ok=True)
