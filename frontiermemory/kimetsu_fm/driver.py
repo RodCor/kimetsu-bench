@@ -51,15 +51,101 @@ def configure(binary: str, brain: Path, env: dict[str, str], provider: str, mode
         raise RuntimeError(f"kimetsu rejected the config: {check.stderr}")
 
 
+def _text(value) -> str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return "\n".join(_text(v.get("text", "") if isinstance(v, dict) else v) for v in value)
+    return json.dumps(value) if value not in (None, "") else ""
+
+
+def transcript_messages(path: Path) -> list[tuple[str, str]]:
+    """(role, text) turns of one corpus trajectory: ATIF JSON, OpenCode JSON, or JSONL
+    events (Claude Code, Codex `response_item`, `user_message`/`agent_message`)."""
+    turns: list[tuple[str, str]] = []
+    if path.suffix == ".json":
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(doc, dict) and "steps" in doc:
+            for step in doc["steps"]:
+                if step.get("source") in ("user", "agent"):
+                    turns.append(("user" if step["source"] == "user" else "assistant", _text(step.get("message"))))
+                for call in step.get("tool_calls") or []:
+                    turns.append(("assistant", f"[tool {call.get('function_name', '')}] {_text(call.get('arguments'))}"))
+                for result in (step.get("observation") or {}).get("results", []):
+                    turns.append(("tool", _text(result.get("content"))))
+        elif isinstance(doc, dict) and "messages" in doc:
+            for message in doc["messages"]:
+                role = (message.get("info") or {}).get("role", "assistant")
+                for part in message.get("parts", []):
+                    if part.get("type") == "text":
+                        turns.append((role, part.get("text", "")))
+                    elif part.get("type") == "tool":
+                        state = part.get("state") or {}
+                        turns.append(("assistant", f"[tool {part.get('tool', '')}] {_text(state.get('input'))}"))
+                        turns.append(("tool", _text(state.get("output"))))
+        return [(r, t) for r, t in turns if t.strip()]
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        kind = event.get("type")
+        if kind in ("user_message", "agent_message"):
+            turns.append(("user" if kind == "user_message" else "assistant", _text(event.get("text"))))
+        elif kind == "response_item":
+            payload = event.get("payload") or {}
+            if payload.get("type") == "message" and payload.get("role") in ("user", "assistant"):
+                turns.append((payload["role"], _text(payload.get("content"))))
+            elif payload.get("type") in ("function_call", "custom_tool_call", "local_shell_call"):
+                args = payload.get("arguments") or payload.get("input") or payload.get("action")
+                turns.append(("assistant", f"[tool {payload.get('name', '')}] {_text(args)}"))
+            elif payload.get("type") in ("function_call_output", "custom_tool_call_output"):
+                turns.append(("tool", _text(payload.get("output"))))
+        elif kind in ("user", "assistant") and not event.get("isSidechain"):
+            content = (event.get("message") or {}).get("content")
+            if isinstance(content, str):
+                turns.append((kind, content))
+            for block in content if isinstance(content, list) else []:
+                if block.get("type") == "text":
+                    turns.append((kind, block.get("text", "")))
+                elif block.get("type") == "tool_use":
+                    turns.append(("assistant", f"[tool {block.get('name', '')}] {_text(block.get('input'))}"))
+                elif block.get("type") == "tool_result":
+                    turns.append(("tool", _text(block.get("content"))))
+    return [(r, t) for r, t in turns if t.strip()]
+
+
+def normalized_transcript(path: Path, logs: Path) -> Path:
+    """Rewrite a trajectory as the one-message-per-line JSONL the session-end hook reads."""
+    out = logs / "transcripts" / f"{path.name}.jsonl"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(json.dumps({"message": {"role": r, "content": t}}) + "\n"
+                           for r, t in transcript_messages(path)), encoding="utf-8")
+    return out
+
+
 def harvest(binary: str, brain: Path, env: dict[str, str], path: Path, logs: Path) -> dict:
     started = time.monotonic()
-    payload = json.dumps({"transcript_path": str(path), "hook_event_name": "SessionEnd"})
+    try:
+        transcript = normalized_transcript(path, logs)
+        turns = sum(1 for _ in transcript.open())
+    except (OSError, ValueError) as error:
+        record = {"trajectory": path.name, "code": -2, "seconds": 0.0, "stdout": "", "stderr": f"unreadable: {error}"}
+        with (logs / "harvest.jsonl").open("a") as handle:
+            handle.write(json.dumps(record) + "\n")
+        return record
+    if not turns:
+        record = {"trajectory": path.name, "code": -3, "seconds": 0.0, "stdout": "", "stderr": "no turns parsed"}
+        with (logs / "harvest.jsonl").open("a") as handle:
+            handle.write(json.dumps(record) + "\n")
+        return record
+    payload = json.dumps({"transcript_path": str(transcript), "hook_event_name": "SessionEnd"})
     try:
         result = kimetsu(binary, ["brain", "session-end-hook", "--workspace", str(brain)], brain, env, payload)
         out, err, code = result.stdout, result.stderr, result.returncode
     except subprocess.TimeoutExpired:
         out, err, code = "", "timeout", -1
-    record = {"trajectory": path.name, "code": code, "seconds": round(time.monotonic() - started, 2),
+    record = {"trajectory": path.name, "turns": turns, "code": code, "seconds": round(time.monotonic() - started, 2),
               "stdout": out[-2000:], "stderr": err[-2000:]}
     with (logs / "harvest.jsonl").open("a") as handle:
         handle.write(json.dumps(record) + "\n")
