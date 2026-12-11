@@ -29,6 +29,11 @@ git clone https://github.com/letta-ai/frontiermemory ~/frontiermemory
 cd ~/frontiermemory && uv venv --python 3.12 && . .venv/bin/activate && uv pip install -e .
 harbor download letta-ai/frontier-memory@v1.2 -o ~/fm-tasks
 rm -rf ~/fm-tasks/frontier-memory/*/solution          # reference solutions are not needed to verify
+# ECR Public caps anonymous pulls per IP ("429 Data limit exceeded"). The swe-bench and mars-base
+# images are mirrored byte-for-byte (same sha256 digests) on GHCR; point the tasks at the mirror:
+grep -rlE 'public.ecr.aws/(d3j8x8q7/swe-bench-202605|x8v8d7g8/mars-base)' ~/fm-tasks/frontier-memory | xargs -r sed -i -E \
+  -e 's#public.ecr.aws/d3j8x8q7/swe-bench-202605#ghcr.io/rodcor/fm-swe-bench-202605#g' \
+  -e 's#public.ecr.aws/x8v8d7g8/mars-base#ghcr.io/rodcor/fm-mars-base#g'
 export PYTHONPATH=~/kimetsu-bench/frontiermemory FM_BRIDGE=~/fm-bridge FM_SESSION=run
 alias fmx="python3 -m kimetsu_fm.fmx"
 ```
