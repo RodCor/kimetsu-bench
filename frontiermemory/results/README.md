@@ -143,3 +143,45 @@ setup, all 72 trials scored. Rows: `selfrun-v1.2-2026-12-12-paired-3x.jsonl`.
 
 So the 0.083 → 0.500 jump shrinks to 0.194 → 0.472 against a concurrent control. The lift is real and comes from
 the recalled coding conventions. It is still screening evidence: Devin task agents, not the leaderboard models.
+
+## Long-query recall fix in Kimetsu (2026-12-12)
+
+In the paired run, lean (FTS-only) Kimetsu returned nothing for a whole task instruction. Its lexical floor asked one
+memory to cover half the IDF weight of the full prompt. [RodCor/kimetsu#88](https://github.com/RodCor/kimetsu/pull/88)
+measures coverage against the query's 8 highest-IDF tokens instead. Offline, over 396 corpus opening requests
+(hit = a lesson distilled from that trajectory is returned), the share of requests that get any recall went from 5.6%
+to 75.0% and hits from 1.3% to 7.1%.
+
+The recall arm was then rerun with that binary (Kimetsu 2.11.0 + #88; the paired run used 2.8.0), the same memory and
+the same prompt (`paired_workflow.py` with `ARMS = ["recall"]` and the #88 binary attached), 3 attempts
+per task. All 36 trials scored. Rows: `selfrun-v1.2-2026-12-12-longquery-floor.jsonl`.
+
+| Task | Recall, paired run (a1 a2 a3) | Recall + #88 (a1 a2 a3) |
+|---|---|---|
+| automationbench-marketing-content-gap-analysis | 0 0 0 | 0 0 0 |
+| automationbench-sales-chatgpt-proposal-customization | 1 1 1 | 1 1 0 |
+| automationbench-sales-partnership-contract | 0 1 1 | 0 1 1 |
+| awilix-release-tier-explicit | 1 1 1 | 1 1 1 |
+| awilix-release-tier-implicit | 1 1 1 | 1 1 1 |
+| build-word2vec-pipeline | 1 1 0 | 1 0 0 |
+| cattrs-compositional-changelog | 1 1 0 | 1 1 1 |
+| cookie-store-compositional-changelog | 0 1 1 | 0 0 1 |
+| customer-delivery-contextual-preferences | 0 0 0 | 0 0 0 |
+| dapt-intrusion-detection-workflow-learning | 0 0 0 | 0 0 0 |
+| enterpriseops-csm-26d1b04a | 0 0 0 | 0 0 0 |
+| enterpriseops-teams-2725d17f | 0 0 0 | 0 0 0 |
+| **Mean reward** | **0.472** (17/36) | **0.417** (15/36) |
+
+- **No task-level gain:** -0.056 vs the paired recall arm (sign-flip p = 0.63), still +0.222 vs its control. The agents
+  had already worked around the silent long query with short queries of their own, so better full-prompt recall did not
+  change what they applied.
+- **word2vec is a memory that hurts** (control 3/3, recall 2/3, recall + #88 1/3). A generic lesson says to mirror "the
+  interface/artifact layout of earlier implementations" by inspecting the workspace. The workspace has none, so agents
+  invent `word2vec_pipeline.py` and the verifier finds no `solution.py`. The lesson dropped the concrete layout the corpus
+  trajectories used.
+- **cookie-store** misses were near-misses on the preference gate (docs example without its import), not missing recall.
+
+So #88 fixes a real retrieval bug but is reward-neutral here. Next levers: rewrite or prune lessons that lose their
+concrete specifics (word2vec), and collapse paraphrased duplicates. The duplicates need embeddings, since token Jaccard
+cannot tell the 9 "~50 tool calls" paraphrases (0.03 to 0.54) apart from distinct lessons, and the embeddings build does
+not link on Ubuntu 22.04 (the ort prebuilt needs glibc >= 2.38).
