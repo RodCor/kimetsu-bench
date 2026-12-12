@@ -1,35 +1,68 @@
 # FrontierMemory v1.2 self-run screening: control vs Kimetsu memory
 
-Run date: 2026-12-11. Task agent: one fresh Devin session per task per arm, driving the
-task container through `ExternalAgent`/`fmx`; Harbor's own verifiers score it. One attempt
-per task. **Screening only, not a leaderboard result:** the task agent is not an official
-model, there are 3 attempts on the leaderboard, and the 3 APEX tasks (OpenAI judge) were skipped.
+Run date: 2026-12-11. Each trial used a fresh Devin session as the task agent, driving the
+task container through `ExternalAgent`/`fmx`; Harbor's own verifiers scored it. One attempt per
+task. **This is screening, not a leaderboard result.** The task agent is not an official model,
+the leaderboard uses 3 attempts, and the 3 APEX tasks (OpenAI judge) were skipped.
 
-Memory arm: `MEMORY.md` (34 lessons, 10,262 bytes, sha256 `a899555215c1…`) built by
-`kimetsu_fm.build_memory` from lessons distilled out of the 800-trajectory corpus,
-stored and exported through Kimetsu 2.8.0. Control arm: no memory.
+Memory arm: `MEMORY.md` (34 lessons, 10,262 bytes, sha256 `a899555215c1…`). It was built by
+`kimetsu_fm.build_memory` from lessons distilled out of the 800-trajectory corpus, then stored and
+exported through Kimetsu 2.8.0. Control arm: no memory.
 
-| Task | Control | Kimetsu memory |
-|---|---|---|
-| automationbench-marketing-content-gap-analysis | 0 | 0 |
-| automationbench-sales-chatgpt-proposal-customization | 0 | **1** |
-| automationbench-sales-partnership-contract | 0 | 0 |
-| build-word2vec-pipeline | **1** | 0 |
-| dapt-intrusion-detection-workflow-learning | 0 | 0 |
-| enterpriseops-csm-26d1b04a | 0 | 0 |
-| enterpriseops-teams-2725d17f | 0 | 0 |
-| awilix-release-tier-explicit | infra error | infra error |
-| awilix-release-tier-implicit | infra error | infra error |
-| cattrs-compositional-changelog | infra error | infra error |
-| cookie-store-compositional-changelog | infra error | infra error |
-| customer-delivery-contextual-preferences | infra error | infra error |
-| **Mean over 7 scored pairs** | **0.143** | **0.143** |
+| Task | Control | Kimetsu memory | Checks passed (control / memory) |
+|---|---|---|---|
+| automationbench-marketing-content-gap-analysis | 0 | 0 | n/a |
+| automationbench-sales-chatgpt-proposal-customization | 0 | **1** | n/a |
+| automationbench-sales-partnership-contract | 0 | 0 | ? / 4 of 7 |
+| build-word2vec-pipeline | **1** | 0 | n/a |
+| dapt-intrusion-detection-workflow-learning | 0 | 0 | n/a |
+| enterpriseops-csm-26d1b04a | 0 | 0 | 3 of 4 / 3 of 4 |
+| enterpriseops-teams-2725d17f | 0 | 0 | 3 of 4 / 3 of 4 |
+| awilix-release-tier-explicit | 0 | 0 | functional pass, preference fail (both) |
+| awilix-release-tier-implicit | 0 | 0 | functional pass, preference fail (both) |
+| cattrs-compositional-changelog | 0 | 0 | 76 of 77 / 76 of 77 |
+| cookie-store-compositional-changelog | 0 | 0 | functional pass, preference fail (both) |
+| customer-delivery-contextual-preferences | 0 | 0 | 185 of 188 / 187 of 188 |
+| **Mean reward (12 tasks)** | **0.083** | **0.083** | |
 
-Infra errors: every one is AWS ECR Public refusing anonymous pulls (`429 Data limit exceeded`)
-of `public.ecr.aws/d3j8x8q7/swe-bench-202605` / `x8v8d7g8/mars-base`. Retries failed the same
-way, so no agent work ran. Authenticating Docker to ECR Public (any AWS account) unblocks them.
+The last 5 tasks first failed because ECR Public refused anonymous pulls (`429 Data limit exceeded`;
+`selfrun-v1.2-2026-12-11.jsonl`). They were rerun from a GHCR mirror of the same images, with
+identical sha256 digests (`selfrun-v1.2-2026-12-11-ecr-rerun.jsonl`, setup in `../self-run/RUNBOOK.md`).
 
-Reading: no measurable difference at n=7, 1 attempt. Memory flipped one task each way. On the
-sales proposal it helped: it applied the VP's C-level override. On the content-gap task it hurt:
-a "newer guidance wins" lesson made the agent follow the newer Slack method over the content
-lead's email. Per-trial records (reward, command count, summary): `selfrun-v1.2-2026-12-11.jsonl`.
+## Why Kimetsu memory gave no lift
+
+1. **It missed the preferences the benchmark grades.** All 5 coding tasks passed functionally in
+   both arms. They failed only on hidden user-preference checks: bump the package version to match
+   the "internal release tier", add a runnable doc example, add an `examples/` program. The corpus
+   holds exactly these maintainer conventions. Examples: "tier 2 → no version bump", "tier 9 → major
+   bump", and runnable examples requested before handoff. The 34 lessons did not capture them,
+   because they were mined from accepted-vs-rejected outcome contrasts rather than from what users
+   said they want. Each of those 5 tasks was one recalled convention away from reward 1.
+2. **Some lessons were wrong and cost points.**
+   - *Content gap:* "list only stages above the composite threshold" dropped stages the grader requires.
+   - *Partnership contract:* "use the approved terms" sent $450K where the client's $750K was expected.
+   - *word2vec:* "from-scratch solutions get rejected" was a misattribution. Control wrote one and passed.
+
+   Outcome contrasts without the reason for each verdict produce confident but wrong rules.
+3. **Relevant lessons were present but not applied.** The memory says to set the caller to the
+   requesting user, and the Teams call still failed because its source was not James Wilson. One flat
+   34-bullet file gives no task-time salience; Kimetsu's retrieval (`brain recall` by query) was not used.
+4. **The measurement is coarse.** Rewards are all-or-nothing, with n=12 and 1 attempt. Memory moved
+   partial checks (partnership signer, customer-delivery 187 vs 185 of 188) without changing a reward.
+
+## What would change it
+
+- **Distill user-stated conventions first.** Store the user's own words ("tier N → bump", "ship a
+  runnable example") as `preference`/`convention` memories with their trigger. Score lessons by how
+  often they recur across sessions, not by outcome contrast alone. Kimetsu's `session-end-hook`
+  distiller with a real model (`KimetsuDistill`) is the intended path; it was not run because no
+  model key was available.
+- **Recall at task time instead of a static dump.** Query Kimetsu with the task instruction and
+  surface the top matches, for example through an MCP `recall` tool or a pre-task recall block,
+  so the relevant convention is in front of the agent.
+- **Keep the reason with each lesson, and drop low-support ones.** A rule from a single rejected
+  trajectory (word2vec, content gap) needs evidence that the rule itself caused the rejection.
+- **Measure with 3 attempts and partial checks** so memory effects show before they flip binary rewards.
+
+Diagnosis used the task verifiers after the run. Any rebuilt memory must still come only from the
+corpus, without task or verifier knowledge, for its score to be valid.
