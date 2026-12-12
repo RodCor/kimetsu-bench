@@ -1,6 +1,6 @@
 """Task-time recall: query the Kimetsu memory built by ``build_memory`` with the task at hand.
 
-Imports ``kimetsu-brain.json.gz`` from the memory directory into a cached local brain once,
+Imports ``kimetsu-brain.json.gz`` from the memory directory into a cached brain under ~/.cache once,
 then prints the memories Kimetsu ranks as relevant to each query (``kimetsu brain context``).
 Standard library only.
 
@@ -16,7 +16,6 @@ import json
 import os
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 from kimetsu_fm.build_memory import BRAIN_EXPORT
@@ -26,7 +25,7 @@ from kimetsu_fm.driver import kimetsu
 def brain_for(binary: str, memory: Path) -> tuple[Path, dict[str, str]]:
     export = (memory / BRAIN_EXPORT).resolve()
     digest = hashlib.sha256(export.read_bytes()).hexdigest()[:16]
-    brain = Path(tempfile.gettempdir()) / f"kimetsu-fm-recall-{digest}"
+    brain = Path.home() / ".cache" / "kimetsu-fm-recall" / digest
     env = {**os.environ, "KIMETSU_USER_BRAIN": "0", "HOME": str(brain / "home")}
     if not (brain / "READY").exists():
         shutil.rmtree(brain, ignore_errors=True)
