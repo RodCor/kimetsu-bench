@@ -110,7 +110,7 @@ async def main():
     })
     names = sorted(FAMILIES)
     results = await parallel([(lambda n=n: run(n, FAMILIES[n])) for n in names])
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
     with open(OUT, "w") as handle:
         json.dump(results, handle, indent=1, sort_keys=True)
     for r in results:
