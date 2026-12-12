@@ -153,7 +153,8 @@ measures coverage against the query's 8 highest-IDF tokens instead. Offline, ove
 to 75.0% and hits from 1.3% to 7.1%.
 
 The recall arm was then rerun with that binary (Kimetsu 2.11.0 + #88; the paired run used 2.8.0), the same memory and
-the same prompt, 3 attempts per task. All 36 trials scored. Rows: `selfrun-v1.2-2026-12-12-longquery-floor.jsonl`.
+the same prompt (`paired_workflow.py` with `ARMS = ["recall"]` and the #88 binary attached), 3 attempts
+per task. All 36 trials scored. Rows: `selfrun-v1.2-2026-12-12-longquery-floor.jsonl`.
 
 | Task | Recall, paired run (a1 a2 a3) | Recall + #88 (a1 a2 a3) |
 |---|---|---|
