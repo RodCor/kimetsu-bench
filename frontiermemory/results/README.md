@@ -16,8 +16,8 @@ exported through Kimetsu 2.8.0. Control arm: no memory.
 | automationbench-sales-partnership-contract | 0 | 0 | ? / 4 of 7 |
 | build-word2vec-pipeline | **1** | 0 | n/a |
 | dapt-intrusion-detection-workflow-learning | 0 | 0 | n/a |
-| enterpriseops-csm-26d1b04a | 0 | 0 | 3 of 4 / 3 of 4 |
-| enterpriseops-teams-2725d17f | 0 | 0 | 3 of 4 / 3 of 4 |
+| enterpriseops-csm-26d1b04a | 0 | 0 | not reported (both used the wrong entitlement) |
+| enterpriseops-teams-2725d17f | 0 | 0 | ? / 3 of 4 |
 | awilix-release-tier-explicit | 0 | 0 | functional pass, preference fail (both) |
 | awilix-release-tier-implicit | 0 | 0 | functional pass, preference fail (both) |
 | cattrs-compositional-changelog | 0 | 0 | 76 of 77 / 76 of 77 |
