@@ -22,6 +22,7 @@ from pathlib import Path
 
 from kimetsu_fm.driver import MAX_MEMORY_BYTES, kimetsu, render
 
+BRAIN_EXPORT = "kimetsu-brain.json.gz"
 KINDS = {"fact", "preference", "convention", "command", "failure_pattern"}
 
 
@@ -62,8 +63,9 @@ def build(binary: str, lessons: Path, out: Path, corpus_files: int, brain: Path 
         text = render(memories, corpus_files)
         out.mkdir(parents=True, exist_ok=True)
         (out / "MEMORY.md").write_text(text, encoding="utf-8")
+        shutil.copyfile(export, out / BRAIN_EXPORT)
         return {"lessons": len(entries), "memories_exported": len(memories), "bytes": len(text.encode()),
-                "under_limit": len(text.encode()) <= MAX_MEMORY_BYTES}
+                "under_limit": len(text.encode()) + len(raw) <= MAX_MEMORY_BYTES}
     finally:
         if brain is None:
             shutil.rmtree(workdir, ignore_errors=True)

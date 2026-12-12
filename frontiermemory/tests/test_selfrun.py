@@ -129,3 +129,17 @@ def test_build_memory_accepts_relative_binary(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         build_memory.build("bin/kimetsu", lessons, tmp_path / "out", 1)
     assert seen["binary"] == str(exe)
+
+
+@pytest.mark.skipif(not os.environ.get("KIMETSU_BIN"), reason="set KIMETSU_BIN to a kimetsu binary")
+def test_recall_returns_relevant_memory(tmp_path):
+    from kimetsu_fm import build_memory, recall
+
+    lessons = tmp_path / "l.jsonl"
+    lessons.write_text("\n".join(json.dumps(e) for e in [
+        {"text": "When a change has an internal release tier, bump the package version to match", "kind": "convention"},
+        {"text": "Run pnpm lint:fix before handoff", "kind": "command"}]) + "\n")
+    build_memory.build(os.environ["KIMETSU_BIN"], lessons, tmp_path / "mem", 1)
+    assert (tmp_path / "mem" / build_memory.BRAIN_EXPORT).exists()
+    found = recall.recall(os.environ["KIMETSU_BIN"], tmp_path / "mem", "this feature is release tier 7", 2000)
+    assert any("release tier" in text for text in found)
