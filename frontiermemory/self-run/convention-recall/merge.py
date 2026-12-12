@@ -1,7 +1,8 @@
-import json, re
+import json, re, sys
 from pathlib import Path
 
-DIR = Path('local/frontiermemory/convention-recall')
+# The shard directory distill_workflow.py logs (its OUT); defaults to this checkout's local/.
+DIR = Path(sys.argv[1] if len(sys.argv) > 1 else 'local/frontiermemory/convention-recall')
 L = []
 for shard in sorted(DIR.glob('shard-*.json')):
     number = int(shard.stem.split('-')[1])

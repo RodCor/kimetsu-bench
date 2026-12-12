@@ -2,7 +2,7 @@ import asyncio
 import json
 import os
 
-OUT = os.path.expanduser("~/repos/kimetsu-bench/local/frontiermemory/convention-recall")
+OUT = os.path.expanduser(os.environ.get("FM_DISTILL_OUT", "~/kimetsu-bench/local/frontiermemory/convention-recall"))
 
 URLS = [
     "https://app.devin.ai/attachments/0d115f62-7f25-4930-8fc5-e671de00fe54/user-messages-1.jsonl",
@@ -82,6 +82,7 @@ async def main():
     for i, r in enumerate(results):
         log(f"SHARD {i+1} lessons={len(r['lessons'])} read={r['messages_read']}")
         os.makedirs(OUT, exist_ok=True)
+        log(f"wrote {OUT}/shard-{i+1}.json; merge with: python merge.py {OUT}")
         with open(os.path.join(OUT, f"shard-{i+1}.json"), "w") as handle:
             handle.write(json.dumps(r))
 
