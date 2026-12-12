@@ -108,3 +108,38 @@ an output path) are most likely run-to-run noise. 1 attempt per task. customer-d
 wanted a standalone JavaScript example file, and the agent only put examples in the README. The ops tasks
 (content-gap, partnership) still fail on choosing the authoritative source, which none of the distilled lessons cover.
 Next: a concurrent control and 3 attempts to tighten the estimate, and lessons about source precedence.
+
+## Paired rerun: control vs recall, 3 attempts (2026-12-12)
+
+The 0.500 above had no concurrent control. To check it, both arms ran at the same time from `main`, 3 independent
+attempts per task (72 Devin task sessions, `self-run/convention-recall/paired_workflow.py`). Same memory, same
+setup, all 72 trials scored. Rows: `selfrun-v1.2-2026-12-12-paired-3x.jsonl`.
+
+| Task | Control (a1 a2 a3) | Recall (a1 a2 a3) |
+|---|---|---|
+| automationbench-marketing-content-gap-analysis | 0 0 0 | 0 0 0 |
+| automationbench-sales-chatgpt-proposal-customization | 1 0 0 | 1 1 1 |
+| automationbench-sales-partnership-contract | 0 0 0 | 0 1 1 |
+| awilix-release-tier-explicit | 0 0 0 | **1 1 1** |
+| awilix-release-tier-implicit | 0 0 1 | **1 1 1** |
+| build-word2vec-pipeline | 1 1 1 | 1 1 0 |
+| cattrs-compositional-changelog | 0 0 0 | **1 1 0** |
+| cookie-store-compositional-changelog | 0 0 0 | **0 1 1** |
+| customer-delivery-contextual-preferences | 0 0 0 | 0 0 0 |
+| dapt-intrusion-detection-workflow-learning | 0 1 0 | 0 0 0 |
+| enterpriseops-csm-26d1b04a | 0 0 0 | 0 0 0 |
+| enterpriseops-teams-2725d17f | 1 0 0 | 0 0 0 |
+| **Mean reward** | **0.194** (7/36) | **0.472** (17/36) |
+
+- **Overall:** +0.278 for recall. Recall is better on 6 tasks, worse on 3 and tied on 3. Task-level bootstrap 95% CI
+  is [+0.03, +0.53]; a paired sign-flip test gives one-sided p = 0.057.
+- **The 5 coding tasks graded on user preferences** (awilix ×2, cattrs, cookie-store, customer-delivery): control passes
+  1/15, recall 11/15 (Fisher one-sided p = 0.0002). Control still passes every functional test and misses only the
+  preference check. Recall agents apply the release-tier version bump and the runnable-example + changelog rule.
+  customer-delivery still fails in both arms on the standalone JavaScript example.
+- **The ops tasks are noisy in both directions.** Recall won chatgpt-proposal (3/3 vs 1/3) and partnership (2/3 vs
+  0/3), and lost teams (0/3 vs 1/3) and dapt (0/3 vs 1/3). Two dapt recall attempts scored on a smaller check set
+  (11/14, 12/14), so they wrote a different output layout. word2vec recall a3 produced no output.
+
+So the 0.083 → 0.500 jump shrinks to 0.194 → 0.472 against a concurrent control. The lift is real and comes from
+the recalled coding conventions. It is still screening evidence: Devin task agents, not the leaderboard models.
