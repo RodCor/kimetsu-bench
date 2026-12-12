@@ -70,7 +70,7 @@ def build(
         core = {
             " ".join(e["text"].split())
             for e in entries
-            if int(e.get("support", core_support)) >= core_support and e.get("kind") != "fact"
+            if int(e.get("support", 0)) >= core_support and e.get("kind", "fact") != "fact"
         } if core_support else None
         if core is not None:
             memories = [m for m in memories if " ".join(str(m.get("text", "")).split()) in core]
