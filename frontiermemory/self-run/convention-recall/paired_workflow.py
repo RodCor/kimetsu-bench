@@ -125,7 +125,7 @@ async def main():
     })
     jobs = [(t, a, k) for k in range(1, ATTEMPTS + 1) for t in TASKS for a in ARMS]
     results = await parallel([(lambda t=t, a=a, k=k: run(t, a, k)) for t, a, k in jobs])
-    out = os.path.expanduser(os.environ.get("FM_PAIRED_OUT", "~/kimetsu-bench/local/frontiermemory/paired-results.jsonl"))
+    out = os.path.abspath(os.path.expanduser(os.environ.get("FM_PAIRED_OUT", "~/kimetsu-bench/local/frontiermemory/paired-results.jsonl")))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w") as handle:
         for (t, a, k), r in zip(jobs, results):
