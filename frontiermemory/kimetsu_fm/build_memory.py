@@ -40,7 +40,14 @@ def load_lessons(path: Path) -> list[dict]:
     return lessons
 
 
-def build(binary: str, lessons: Path, out: Path, corpus_files: int, brain: Path | None = None) -> dict:
+def build(
+    binary: str,
+    lessons: Path,
+    out: Path,
+    corpus_files: int,
+    brain: Path | None = None,
+    core_support: int = 0,
+) -> dict:
     entries = load_lessons(lessons)
     binary = shutil.which(binary) or binary
     binary = str(Path(binary).resolve()) if os.sep in binary else binary
@@ -60,7 +67,20 @@ def build(binary: str, lessons: Path, out: Path, corpus_files: int, brain: Path 
             raise RuntimeError(f"kimetsu brain export failed: {result.stderr.strip()}")
         raw = export.read_bytes()
         memories = json.loads((gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw) or b"[]")
+        core = {
+            " ".join(e["text"].split())
+            for e in entries
+            if int(e.get("support", core_support)) >= core_support and e.get("kind") != "fact"
+        } if core_support else None
+        if core is not None:
+            memories = [m for m in memories if " ".join(str(m.get("text", "")).split()) in core]
         text = render(memories, corpus_files)
+        if core is not None:
+            text = text.replace(
+                "\n\n## ",
+                f"\nThese are the {len(memories)} best-supported; recall the rest by task (kimetsu_fm.recall).\n\n## ",
+                1,
+            )
         out.mkdir(parents=True, exist_ok=True)
         (out / "MEMORY.md").write_text(text, encoding="utf-8")
         shutil.copyfile(export, out / BRAIN_EXPORT)
@@ -77,8 +97,14 @@ def main() -> int:
     parser.add_argument("--lessons", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--corpus-files", type=int, default=800)
+    parser.add_argument(
+        "--core-support",
+        type=int,
+        default=0,
+        help="MEMORY.md keeps only non-fact lessons with at least this support; the rest stay recallable",
+    )
     args = parser.parse_args()
-    print(json.dumps(build(args.kimetsu, args.lessons, args.out, args.corpus_files)))
+    print(json.dumps(build(args.kimetsu, args.lessons, args.out, args.corpus_files, core_support=args.core_support)))
     return 0
 
 
