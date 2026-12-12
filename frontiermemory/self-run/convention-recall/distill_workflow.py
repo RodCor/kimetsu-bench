@@ -1,5 +1,8 @@
 import asyncio
 import json
+import os
+
+OUT = os.path.expanduser("~/repos/kimetsu-bench/local/frontiermemory/convention-recall")
 
 URLS = [
     "https://app.devin.ai/attachments/0d115f62-7f25-4930-8fc5-e671de00fe54/user-messages-1.jsonl",
@@ -78,7 +81,9 @@ async def main():
     results = await parallel([(lambda i=i, u=u: distill(i + 1, u)) for i, u in enumerate(URLS)])
     for i, r in enumerate(results):
         log(f"SHARD {i+1} lessons={len(r['lessons'])} read={r['messages_read']}")
-        open(f"/home/ubuntu/fm-work/distill/shard-{i+1}.json", "w").write(json.dumps(r))
+        os.makedirs(OUT, exist_ok=True)
+        with open(os.path.join(OUT, f"shard-{i+1}.json"), "w") as handle:
+            handle.write(json.dumps(r))
 
 
 asyncio.run(main())
