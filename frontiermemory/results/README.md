@@ -73,7 +73,8 @@ Same screening setup (Devin task agents, Harbor verifiers, 1 attempt, APEX skipp
 
 1. **Distill.** Eight Devin agents each read one shard of the corpus's 3,810 deduplicated user messages
    (`self-run/convention-recall/distill_workflow.py`) and returned the rules users state or enforce, with support
-   counts and trajectory ids. 307 lessons were merged to 289 (`merge.py`, `lessons.jsonl`) and stored in Kimetsu.
+   counts and trajectory ids. 307 lessons were merged to 289 (`merge.py`) and stored in Kimetsu. Like the
+   corpus, the lessons and memory stay under `local/` and are not published.
 2. **Core file.** `MEMORY.md` keeps the 103 non-fact lessons with support >= 10 (`build_memory --core-support 10`);
    the full brain ships next to it as `kimetsu-brain.json.gz` (59 KB together, well under 8 MiB).
 3. **Recall.** After reading the instruction, the agent queries Kimetsu with it and a few queries of its own
