@@ -185,3 +185,56 @@ So #88 fixes a real retrieval bug but is reward-neutral here. Next levers: rewri
 concrete specifics (word2vec), and collapse paraphrased duplicates. The duplicates need embeddings, since token Jaccard
 cannot tell the 9 "~50 tool calls" paraphrases (0.03 to 0.54) apart from distinct lessons, and the embeddings build does
 not link on Ubuntu 22.04 (the ort prebuilt needs glibc >= 2.38).
+
+## Concrete per-family lessons recovered from full trajectories (2026-12-12)
+
+The 289 lessons were distilled from user messages alone, so lessons for recurring task families kept pointers ("mirror
+the interface/artifact layout of earlier implementations") and lost the details the sessions showed. This step goes back
+to the full corpus trajectories, with no task, test or verifier material:
+
+1. `family_bundles.py` renders one bundle per recurring task family (30 families with >= 3 sessions; sessions grouped by
+   their normalized opening request): every session's request, agent steps with abbreviated tool output, final message
+   and the user's accept/reject follow-up.
+2. `family_workflow.py` gives each bundle to one Devin agent, which writes 1-4 trigger-first lessons with the concrete
+   paths, signatures, authoritative sources and values that are consistent across sessions or separate accepted from
+   rejected ones. When every recorded attempt was rejected, it says what they all did instead of guessing. It also names
+   existing lessons that only point at the family's conventions.
+3. `family_merge.py` drops those superseded lessons (2: the word2vec "earlier implementations" pointer and a JSON-terminal
+   lesson pointing at `/app/instruction.md`) and appends the 102 new ones: 389 lessons.
+   `build_memory --core-support 10` gives a 110-lesson, 31,870-byte MEMORY.md; all 389 are recallable.
+
+The recall arm was rerun with that memory and the same prompt and binary as the #88 run (`paired_workflow.py` with
+`ARMS = ["recall"]`, new memory attached), 3 attempts per task. All 36 trials scored.
+Rows: `selfrun-v1.2-2026-12-12-family-lessons.jsonl`.
+
+| Task | Control, paired | Recall, paired | Recall + #88 | Recall + family lessons |
+|---|---|---|---|---|
+| automationbench-marketing-content-gap-analysis | 0 0 0 | 0 0 0 | 0 0 0 | 1 1 1 |
+| automationbench-sales-chatgpt-proposal-customization | 1 0 0 | 1 1 1 | 1 1 0 | 1 0 1 |
+| automationbench-sales-partnership-contract | 0 0 0 | 0 1 1 | 0 1 1 | 0 0 1 |
+| awilix-release-tier-explicit | 0 0 0 | 1 1 1 | 1 1 1 | 1 1 1 |
+| awilix-release-tier-implicit | 0 0 1 | 1 1 1 | 1 1 1 | 1 1 1 |
+| build-word2vec-pipeline | 1 1 1 | 1 1 0 | 1 0 0 | 1 1 1 |
+| cattrs-compositional-changelog | 0 0 0 | 1 1 0 | 1 1 1 | 1 1 1 |
+| cookie-store-compositional-changelog | 0 0 0 | 0 1 1 | 0 0 1 | 1 1 1 |
+| customer-delivery-contextual-preferences | 0 0 0 | 0 0 0 | 0 0 0 | 0 0 0 |
+| dapt-intrusion-detection-workflow-learning | 0 1 0 | 0 0 0 | 0 0 0 | 1 1 1 |
+| enterpriseops-csm-26d1b04a | 0 0 0 | 0 0 0 | 0 0 0 | 1 1 1 |
+| enterpriseops-teams-2725d17f | 1 0 0 | 0 0 0 | 0 0 0 | 1 1 1 |
+| **Mean reward** | **0.194** (7/36) | **0.472** (17/36) | **0.417** (15/36) | **0.833** (30/36) |
+
+- **+0.361 over the paired recall arm** (sign-flip p = 0.064 over 12 tasks), +0.417 over the #88 rerun (p = 0.031) and
+  +0.639 over the paired control (p = 0.002).
+- **The four ops tasks that memory never helped now pass 3/3** (content-gap, dapt, csm, teams). Agents applied
+  family lessons on tool mechanics and method: Teams `create_call` needs `callbackUri`, audio modality,
+  `serviceHostedMediaConfig` and a user `source`; team lookups must not use an exact `displayName` filter; CSM plot numbers
+  are bare values; the pcap stats count Scapy layers independently and keep flows IPv4 TCP/UDP. The dapt agents recomputed
+  every number, because the task's pcap differs from the corpus one (a different scanning host), so the lift is method,
+  not copied answers.
+- **word2vec is fixed** (3/3, was 1/3 and 2/3). The lesson now says `/workspace` starts empty and earlier attempts wrote
+  `/workspace/solution.py` with `task_func(texts, stopwords=None)`, so agents stop inventing a layout.
+- **Still failing:** customer-delivery (0/3 in every arm) and two partnership attempts, which left the stale $450K
+  Opportunity Description in place (6/7 checks).
+- **Caveat:** some lessons carry exact values from sessions users accepted. That is what memory of prior sessions is
+  for, and it stays corpus-only, but these lessons are task-family specific. Screening evidence only: Devin task agents,
+  not the leaderboard models, and the control arm was not rerun alongside.
