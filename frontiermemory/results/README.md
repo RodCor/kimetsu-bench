@@ -66,3 +66,45 @@ identical sha256 digests (`selfrun-v1.2-2026-12-11-ecr-rerun.jsonl`, setup in `.
 
 Diagnosis used the task verifiers after the run. Any rebuilt memory must still come only from the
 corpus, without task or verifier knowledge, for its score to be valid.
+
+## Follow-up: distilled user conventions + task-time recall (2026-12-12)
+
+Same screening setup (Devin task agents, Harbor verifiers, 1 attempt, APEX skipped), new memory arm `recall`:
+
+1. **Distill.** Eight Devin agents each read one shard of the corpus's 3,810 deduplicated user messages
+   (`self-run/convention-recall/distill_workflow.py`) and returned the rules users state or enforce, with support
+   counts and trajectory ids. 307 lessons were merged to 289 (`merge.py`) and stored in Kimetsu. Like the
+   corpus, the lessons and memory stay under `local/` and are not published.
+2. **Core file.** `MEMORY.md` keeps the 103 non-fact lessons with support >= 10 (`build_memory --core-support 10`);
+   the full brain ships next to it as `kimetsu-brain.json.gz` (59 KB together, well under 8 MiB).
+3. **Recall.** After reading the instruction, the agent queries Kimetsu with it and a few queries of its own
+   (`python -m kimetsu_fm.recall`, which runs `kimetsu brain context`) and applies what fits.
+
+No task instruction, test or verifier output was used to build the memory. Rows: `selfrun-v1.2-2026-12-12-convention-recall.jsonl`.
+
+| Task | Control | Static memory | Recall |
+|---|---|---|---|
+| automationbench-marketing-content-gap-analysis | 0 | 0 | 0 (7/11) |
+| automationbench-sales-chatgpt-proposal-customization | 0 | 1 | 1 (10/10) |
+| automationbench-sales-partnership-contract | 0 | 0 | 0 (2/8) |
+| awilix-release-tier-explicit | 0 (23/25) | 0 (23/24) | **1** (24/25) |
+| awilix-release-tier-implicit | 0 (23/25) | 0 (23/25) | **1** (24/25) |
+| build-word2vec-pipeline | 1 | 0 | 0 (wrote the wrong output file) |
+| cattrs-compositional-changelog | 0 (76/77) | 0 (76/77) | **1** (77/77) |
+| cookie-store-compositional-changelog | 0 (117/119) | 0 (1400/1400) | **1** (115/115) |
+| customer-delivery-contextual-preferences | 0 (185/188) | 0 (187/188) | 0 (187/188) |
+| dapt-intrusion-detection-workflow-learning | 0 | 0 | 1 (37/37) |
+| enterpriseops-csm-26d1b04a | 0 | 0 | 0 (3/4) |
+| enterpriseops-teams-2725d17f | 0 | 0 | 0 (3/4) |
+| **Mean reward** | **0.083** | **0.083** | **0.500** |
+
+**What moved it.** The four bolded coding tasks had failed in both earlier arms only on the user-preference check.
+With recall they passed it: the agents recalled the release-tier rule (tier 6/8 minor, so tier 7 became a minor bump
+to 12.1.0) and the "runnable example plus changelog for every new public API" rule, and applied them unprompted.
+That is +0.33 directly attributable to the recalled conventions.
+
+**Caveats.** The control arm was not rerun, so the remaining swings (dapt won with no memory applied, word2vec lost on
+an output path) are most likely run-to-run noise. 1 attempt per task. customer-delivery still misses one check: it
+wanted a standalone JavaScript example file, and the agent only put examples in the README. The ops tasks
+(content-gap, partnership) still fail on choosing the authoritative source, which none of the distilled lessons cover.
+Next: a concurrent control and 3 attempts to tighten the estimate, and lessons about source precedence.
