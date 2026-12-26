@@ -143,3 +143,14 @@ def test_recall_returns_relevant_memory(tmp_path):
     assert (tmp_path / "mem" / build_memory.BRAIN_EXPORT).exists()
     found = recall.recall(os.environ["KIMETSU_BIN"], tmp_path / "mem", "this feature is release tier 7", 2000)
     assert any("release tier" in text for text in found)
+
+
+def test_recall_memory_text_is_whole_lesson():
+    from kimetsu_fm.recall import memory_text
+
+    text = "For task X: " + "detail " * 80 + "final value 42."
+    capsule = {"summary": f"repo:convention - [2026-12-24] {text}",
+               "provenance": [{"excerpt": text[:256]}]}
+    assert memory_text(capsule) == text
+    assert memory_text({"summary": f"repo:convention - {text}"}) == text
+    assert memory_text({"provenance": [{"excerpt": "short"}]}) == "short"

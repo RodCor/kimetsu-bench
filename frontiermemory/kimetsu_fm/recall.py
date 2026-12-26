@@ -14,12 +14,15 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
 
 from kimetsu_fm.build_memory import BRAIN_EXPORT
 from kimetsu_fm.driver import kimetsu
+
+SUMMARY_PREFIX = re.compile(r"^\S+:\S+ - (?:\[\d{4}-\d{2}-\d{2}\] )?")
 
 
 def brain_for(binary: str, memory: Path) -> tuple[Path, dict[str, str]]:
@@ -47,7 +50,16 @@ def recall(binary: str, memory: Path, query: str, budget: int) -> list[str]:
     if result.returncode != 0:
         raise RuntimeError(f"kimetsu brain context failed: {result.stderr.strip()}")
     capsules = json.loads(result.stdout).get("capsules", [])
-    return [excerpt["excerpt"] for capsule in capsules for excerpt in capsule.get("provenance", [])[:1]]
+    return [memory_text(capsule) for capsule in capsules]
+
+
+def memory_text(capsule: dict) -> str:
+    """The whole memory: provenance excerpts are cut at 256 characters, which
+    drops the concrete details at the end of long lessons."""
+    summary = capsule.get("summary") or ""
+    if summary:
+        return SUMMARY_PREFIX.sub("", summary, count=1)
+    return next((p["excerpt"] for p in capsule.get("provenance", [])[:1]), "")
 
 
 def main() -> int:
