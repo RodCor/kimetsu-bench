@@ -152,4 +152,5 @@ def test_recall_memory_text_is_whole_lesson():
     capsule = {"summary": f"repo:convention - [2026-12-24] {text}",
                "provenance": [{"excerpt": text[:256]}]}
     assert memory_text(capsule) == text
+    assert memory_text({"summary": f"repo:convention - {text}"}) == text
     assert memory_text({"provenance": [{"excerpt": "short"}]}) == "short"

@@ -22,7 +22,7 @@ from pathlib import Path
 from kimetsu_fm.build_memory import BRAIN_EXPORT
 from kimetsu_fm.driver import kimetsu
 
-SUMMARY_PREFIX = re.compile(r"^\S+ - \[[^\]]*\] ")
+SUMMARY_PREFIX = re.compile(r"^\S+:\S+ - (?:\[\d{4}-\d{2}-\d{2}\] )?")
 
 
 def brain_for(binary: str, memory: Path) -> tuple[Path, dict[str, str]]:
