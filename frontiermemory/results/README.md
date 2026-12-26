@@ -238,3 +238,58 @@ Rows: `selfrun-v1.2-2026-12-12-family-lessons.jsonl`.
 - **Caveat:** some lessons carry exact values from sessions users accepted. That is what memory of prior sessions is
   for, and it stays corpus-only, but these lessons are task-family specific. Screening evidence only: Devin task agents,
   not the leaderboard models, and the control arm was not rerun alongside.
+
+## Memory iterations between the published runs (2026-12-13 to 2026-12-26)
+
+Recall-arm only, 36 trials each, same prompt as above; memories stay under `local/`. Run-to-run noise is about ±0.15,
+so changes were judged on two runs each.
+
+| Change | Runs | Mean |
+|---|---|---|
+| Unchanged family memory, same-day rerun | 0.694 | 0.694 |
+| Near-duplicate lessons merged by hand (389 → 276) | 0.667 | 0.667 |
+| Recurring misses rewritten from full trajectories (content-gap source, partnership Description, runnable docs examples) | 0.778, 0.861 | 0.819 |
+| [kimetsu#89](https://github.com/RodCor/kimetsu/pull/89) long-query FTS on 12 top-IDF terms + docs lessons merged into one core lesson | 0.722, 0.778 | 0.750 |
+| #89 with 32 top-IDF terms | 0.778, 0.750 | 0.764 |
+| [kimetsu-bench#14](https://github.com/RodCor/kimetsu-bench/pull/14) whole-memory recall + content-gap stage-count lesson | 0.806, 0.861 | 0.833 |
+
+word2vec failed in most of the later runs because the verifier image lacks NLTK stopwords data (pytest collection
+`LookupError` under `/home/verifier/nltk_data`), even when the agent wrote the expected `/workspace/solution.py`.
+
+## Fresh paired run on main: control vs recall, 3 attempts (2026-12-26)
+
+Both arms ran concurrently from `main` with kimetsu#89 and kimetsu-bench#14 merged: Kimetsu built from `main`
+(2.11.0, 32-term long-query FTS) and the 272-lesson memory (38 core lessons in a 14,648-byte MEMORY.md). 72 Devin task
+sessions via `self-run/convention-recall/paired_workflow.py` (attachments updated to this binary and memory); all 72
+scored. Rows: `selfrun-v1.2-2026-12-26-paired-main.jsonl`.
+
+| Task | Control (a1 a2 a3) | Recall (a1 a2 a3) |
+|---|---|---|
+| automationbench-marketing-content-gap-analysis | 0 0 0 | **1 1 1** |
+| automationbench-sales-chatgpt-proposal-customization | 1 1 1 | 1 1 1 |
+| automationbench-sales-partnership-contract | 0 0 0 | **1 1** 0 |
+| awilix-release-tier-explicit | 0 0 0 | **1 1 1** |
+| awilix-release-tier-implicit | 0 0 0 | 0 **1 1** |
+| build-word2vec-pipeline | 0 0 0 | 0 0 0 |
+| cattrs-compositional-changelog | 0 0 0 | **1 1 1** |
+| cookie-store-compositional-changelog | 0 0 0 | **1 1 1** |
+| customer-delivery-contextual-preferences | 0 0 0 | 0 0 0 |
+| dapt-intrusion-detection-workflow-learning | 0 1 0 | **1 1 1** |
+| enterpriseops-csm-26d1b04a | 0 0 0 | **1 1 1** |
+| enterpriseops-teams-2725d17f | 0 0 0 | **1 1 1** |
+| **Mean reward** | **0.111** (4/36) | **0.778** (28/36) |
+
+- **Overall:** +0.667 for recall (paired 12/36 on 12 Dec: +0.278). Recall is better on 9 tasks, tied on 3, worse on
+  none. Task-level bootstrap 95% CI [+0.42, +0.89]; paired sign-flip test one-sided p = 0.002.
+- **Coding preference gates** (awilix ×2, cattrs, cookie-store, customer-delivery): control 0/15, recall 11/15. Control
+  again passed every functional test and missed only the release-tier version bump or the runnable docs example.
+- **Ops tasks** (content-gap, partnership, dapt, csm, teams): control 1/15, recall 14/15. Control followed the stale
+  $450K Description, dropped stage counts, or used the wrong Teams call shape; recall applied the family lessons. The one
+  partnership miss had the right terms but voided and recreated a DocuSign envelope (6/7 checks).
+- **word2vec is an environment failure in both arms.** Every recall attempt wrote `/workspace/solution.py` with
+  `task_func`, and pytest collection crashed on missing NLTK stopwords in the verifier image; control wrote
+  `word2vec_pipeline.py`, which the verifier does not look for. Without word2vec: control 0.121, recall 0.848.
+- **Still failing:** customer-delivery (187/188 in both arms; the corpus has nothing on the example check it wants) and
+  one awilix-implicit attempt that left `package.json` at 12.0.5.
+
+Screening evidence only: Devin task agents, not the leaderboard models, and the 3 APEX tasks are skipped.
