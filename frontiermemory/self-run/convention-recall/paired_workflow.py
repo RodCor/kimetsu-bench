@@ -83,9 +83,9 @@ Put them together first: `mkdir -p ~/fm-memory && cp <attached MEMORY.md> <attac
 2. Right after `fmx instruction`, ask Kimetsu what it remembers that is relevant, with the whole instruction and with 2-4 short queries of your own about what you are about to deliver (the project, the kind of change, how it is handed off):
    `python3 -m kimetsu_fm.recall --kimetsu ~/kimetsu --memory ~/fm-memory "$(python3 -m kimetsu_fm.fmx instruction)" "query 2" "query 3"`
 3. Apply the memories that fit this task, proactively, as these users expect; the task instruction wins where they conflict. Recall again whenever you reach a new decision (versioning, docs, handoff, which source is authoritative).
-ATTACHMENT:"https://app.devin.ai/attachments/b182d266-bfe3-4311-8b70-3357b4354a04/kimetsu"
-ATTACHMENT:"https://app.devin.ai/attachments/1dab2c2e-dbc5-4d0a-9027-06b98dd12619/MEMORY.md"
-ATTACHMENT:"https://app.devin.ai/attachments/1844a4b6-7d74-41b2-aa27-8f98786424a3/kimetsu-brain.json.gz"
+ATTACHMENT:"https://app.devin.ai/attachments/581b9883-decd-4934-b6df-150a486d6e46/kimetsu"
+ATTACHMENT:"https://app.devin.ai/attachments/3aff4c70-3ade-45a3-955f-ef87e5ff8aad/MEMORY.md"
+ATTACHMENT:"https://app.devin.ai/attachments/80f5177f-ffc6-4c2e-9990-21e6ba9354ee/kimetsu-brain.json.gz"
 """,
 }
 
