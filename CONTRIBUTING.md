@@ -7,12 +7,15 @@ raw results.
 ## Layout & building
 
 `kimetsu-bench` is a standalone Rust project that path-depends on the
-[kimetsu](https://github.com/RodCor/kimetsu) crates at `../crates`. Clone it
-inside a kimetsu checkout (as `./bench/`) so `../crates/*` resolves, then:
+[kimetsu](https://github.com/RodCor/kimetsu) crates at `../crates`. Use the
+Kimetsu checkout at `56ffbe5fe761b3767ef9f30abead517015c78684` as the parent
+and clone this repo inside it (as `./bench/`). This revision uses the same
+`rusqlite` version as the benchmark, so Cargo can link a single bundled SQLite,
+and includes the dependency security fixes added after Kimetsu `v2.11.0`:
 
 ```bash
-cargo build            # kbench + kstress
-cargo build --release  # for real benchmark runs
+cargo build --locked            # kbench + kstress
+cargo build --locked --release  # for real benchmark runs
 ```
 
 See the [README](README.md) for how to run each benchmark.
