@@ -58,7 +58,7 @@ dirs = "5"
 # Version + bundled MUST match the workspace pin (../Cargo.toml) so cargo
 # links a SINGLE bundled SQLite across the graph (incl. the sqlite-vec build
 # kimetsu-brain links under `embeddings`).
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 
 # Used by the LongMemEval driver for per-instance temp brain workspaces.
 tempfile = "3"

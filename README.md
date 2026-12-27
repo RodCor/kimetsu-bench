@@ -424,7 +424,8 @@ kimetsu/                # public repo (github.com/RodCor/kimetsu)
 └── bench/              # ← THIS REPO (private)
 ```
 
-Cargo path deps (`../crates/kimetsu-*`) resolve from this layout.
+Cargo path deps (`../crates/kimetsu-*`) resolve from this layout. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the pinned Kimetsu parent revision.
 
 ## Commit convention
 
